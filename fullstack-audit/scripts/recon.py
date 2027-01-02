@@ -1466,7 +1466,12 @@ def find_routes(root: Path, files: list[Path], texts: dict[Path, str]) -> dict:
             elif "/server/middleware/" in slash_rel:
                 backend.append({"kind": "nuxt/nitro middleware", "route": "/*", "methods": ["*"], "file": rel})
             elif "/server/api/" in slash_rel or "/server/routes/" in slash_rel:
-                r = "/" + slash_rel.split("/server/", 1)[1].rsplit(".", 1)[0]
+                prefix, marker = (
+                    ("/api/", "/server/api/")
+                    if "/server/api/" in slash_rel
+                    else ("/", "/server/routes/")
+                )
+                r = prefix + slash_rel.split(marker, 1)[1].rsplit(".", 1)[0]
                 m = re.search(r"\.(get|post|put|patch|delete|head|options)$", r)
                 methods = [m.group(1).upper()] if m else ["*"]
                 if m:

@@ -68,6 +68,10 @@ def make_sample(root: Path) -> None:
     # Nuxt: method-suffixed API route, middleware, app/pages, public secret
     write(root, "server/api/users.get.ts",
           "export default defineEventHandler(async () => ({ users: [] }));\n")
+    write(root, "server/routes/health.get.ts",
+          "export default defineEventHandler(async () => ({ ok: true }));\n")
+    write(root, "server/routes/sitemap.xml.ts",
+          "export default defineEventHandler(async () => '<xml/>');\n")
     write(root, "server/middleware/auth.ts",
           "export default defineEventHandler((event) => {});\n")
     write(root, "app/pages/index.vue",
@@ -121,8 +125,11 @@ def test_sveltekit_and_nuxt_routes_are_inventoried(tmp_path):
     assert ("sveltekit load/actions", "/admin") in kinds
     assert ("sveltekit hooks", "/*") in kinds
     assert ("nuxt/nitro middleware", "/*") in kinds
-    # method suffix is stripped from the URL
+    # method suffix is stripped from the URL; /routes/ prefix is omitted for server/routes
     assert ("nuxt/nitro server route", "/api/users") in kinds
+    assert ("nuxt/nitro server route", "/health") in kinds
+    assert ("nuxt/nitro server route", "/sitemap.xml") in kinds
+    assert ("nuxt/nitro server route", "/routes/health") not in kinds
     page_routes = {p["route"] for p in routes["pages"]}
     assert "/admin" in page_routes  # +page.svelte
     assert "/" in page_routes  # Nuxt app/pages/index.vue

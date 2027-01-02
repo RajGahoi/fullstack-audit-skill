@@ -169,6 +169,7 @@ class MonorepoDiscoveryTests(unittest.TestCase):
             # Misleading -server parent dir with Nuxt server/api and server/routes
             _write(root, "apps/my-server/server/api/users.get.ts", "export default () => [];\n")
             _write(root, "apps/my-server/server/routes/health/index.ts", "export default () => ({ ok: true });\n")
+            _write(root, "apps/my-server/server/routes/nested/item.post.ts", "export default () => ({ ok: true });\n")
             # Misleading parent dirs affecting Nuxt app/pages and Supabase functions
             _write(root, "apps/my-app/pages/web/app/pages/dashboard.vue", "<template><div /></template>\n")
             _write(root, "apps/my-supabase/functions/pkg/supabase/functions/hello/index.ts", "Deno.serve(() => new Response('hi'));\n")
@@ -177,6 +178,8 @@ class MonorepoDiscoveryTests(unittest.TestCase):
             _write(root, "pages/contact.tsx", "export default function Contact() { return null; }\n")
             _write(root, "app/pages/index.vue", "<template><div /></template>\n")
             _write(root, "server/api/status.post.ts", "export default () => ({ ok: true });\n")
+            _write(root, "server/routes/index.get.ts", "export default () => 'home';\n")
+            _write(root, "server/routes/sitemap.xml.ts", "export default () => '<xml/>';\n")
             _write(root, "supabase/functions/notify/index.ts", "Deno.serve(() => new Response('ok'));\n")
             _write(root, "apps/web/src/pages/docs/intro.tsx", "export default function Intro() { return null; }\n")
             # Next.js API root index route
@@ -215,9 +218,12 @@ class MonorepoDiscoveryTests(unittest.TestCase):
                 ("next pages api", "/api/orders", ("*",), "apps/my-pages/src/pages/api/orders/index.ts"),
                 ("next pages api", "/api/ping", ("*",), "apps/my-pages/api/web/src/pages/api/ping.ts"),
                 ("nuxt/nitro server route", "/api/users", ("GET",), "apps/my-server/server/api/users.get.ts"),
-                ("nuxt/nitro server route", "/routes/health", ("*",), "apps/my-server/server/routes/health/index.ts"),
+                ("nuxt/nitro server route", "/health", ("*",), "apps/my-server/server/routes/health/index.ts"),
+                ("nuxt/nitro server route", "/nested/item", ("POST",), "apps/my-server/server/routes/nested/item.post.ts"),
                 ("supabase edge function", "/functions/v1/hello", ("*",), "apps/my-supabase/functions/pkg/supabase/functions/hello/index.ts"),
                 ("nuxt/nitro server route", "/api/status", ("POST",), "server/api/status.post.ts"),
+                ("nuxt/nitro server route", "/", ("GET",), "server/routes/index.get.ts"),
+                ("nuxt/nitro server route", "/sitemap.xml", ("*",), "server/routes/sitemap.xml.ts"),
                 ("supabase edge function", "/functions/v1/notify", ("*",), "supabase/functions/notify/index.ts"),
                 ("next pages api", "/api", ("*",), "pages/api/index.ts"),
                 ("next pages api", "/api", ("*",), "apps/web/src/pages/api/index.ts"),
