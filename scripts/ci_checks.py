@@ -98,22 +98,30 @@ def _collect_block_scalar(lines, start_idx, indicator):
     return "\n".join(stripped), idx
 
 
-def parse_frontmatter(text):
+def parse_frontmatter(text, duplicates=None):
     """Return frontmatter fields of a markdown file.
 
     Supports flat ``key: value`` pairs (quoted or unquoted, with ``\"``
     escape decoding for double-quoted strings) as well as ``>`` folded
     and ``|`` literal block scalars. A missing or unterminated block
     returns an empty dict.
+
+    When a key appears more than once, the last value wins, as before. Pass
+    a list as ``duplicates`` to have each repeated key name appended to it
+    (once per extra occurrence) so callers can report ambiguous metadata.
+    The list is only filled for a terminated block.
     """
     lines = text.splitlines()
     if not lines or lines[0].strip() != "---":
         return {}
     fields = {}
+    repeated = []
     idx = 1
     while idx < len(lines):
         line = lines[idx]
         if not line[:1].isspace() and line.strip() == "---":
+            if duplicates is not None:
+                duplicates.extend(repeated)
             return fields
         key, sep, value = line.partition(":")
         if not sep or line[:1].isspace():
@@ -121,6 +129,8 @@ def parse_frontmatter(text):
             continue
         key = key.strip()
         value = value.strip()
+        if key in fields:
+            repeated.append(key)
         if value in (">", "|"):
             fields[key], idx = _collect_block_scalar(lines, idx + 1, value)
             continue
@@ -134,8 +144,11 @@ def check_frontmatter(skill_dir=SKILL_DIR):
     skill_md = skill_dir / "SKILL.md"
     if not skill_md.is_file():
         return [f"{skill_md} is missing"]
-    fields = parse_frontmatter(skill_md.read_text(encoding="utf-8"))
+    duplicates = []
+    fields = parse_frontmatter(skill_md.read_text(encoding="utf-8"), duplicates)
     problems = []
+    for key in dict.fromkeys(duplicates):
+        problems.append(f"SKILL.md frontmatter repeats the {key!r} key")
     name = fields.get("name", "")
     description = fields.get("description", "")
     if not name:

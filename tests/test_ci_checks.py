@@ -70,6 +70,90 @@ def test_frontmatter_missing(tmp_path):
     assert any("no description" in p for p in problems)
 
 
+def _write_skill_md(tmp_path, body):
+    skill_dir = tmp_path / "fullstack-audit"
+    skill_dir.mkdir()
+    (skill_dir / "SKILL.md").write_text(body, encoding="utf-8")
+    return skill_dir
+
+
+@pytest.mark.parametrize(
+    "body, repeated",
+    [
+        (
+            "---\nname: fullstack-audit\nname: fullstack-audit\n"
+            "description: ok\n---\n",
+            ["name"],
+        ),
+        (
+            "---\nname: fullstack-audit\ndescription: one\n"
+            "description: two\n---\n",
+            ["description"],
+        ),
+        (
+            "---\nname: fullstack-audit\ndescription: one\n"
+            "description: >\n  two\n  lines\n---\n",
+            ["description"],
+        ),
+        (
+            "---\nname: fullstack-audit\ndescription: >\n  one\n"
+            "description: two\n---\n",
+            ["description"],
+        ),
+        (
+            "---\nname: fullstack-audit\ndescription: |\n  one\n"
+            "description: |\n  two\n---\n",
+            ["description"],
+        ),
+    ],
+)
+def test_frontmatter_rejects_duplicate_keys(tmp_path, body, repeated):
+    problems = ci_checks.check_frontmatter(_write_skill_md(tmp_path, body))
+    for key in repeated:
+        assert any(f"repeats the {key!r} key" in p for p in problems)
+
+
+def test_frontmatter_reports_each_duplicate_key_once(tmp_path):
+    body = (
+        "---\nname: fullstack-audit\nname: fullstack-audit\n"
+        "name: fullstack-audit\ndescription: a\ndescription: b\n---\n"
+    )
+    problems = ci_checks.check_frontmatter(_write_skill_md(tmp_path, body))
+    assert sum("repeats the 'name' key" in p for p in problems) == 1
+    assert sum("repeats the 'description' key" in p for p in problems) == 1
+
+
+def test_frontmatter_single_scalars_and_blocks_not_flagged(tmp_path):
+    body = (
+        "---\nname: fullstack-audit\ndescription: >\n  folded\n  text\n"
+        "license: MIT\n---\n"
+    )
+    assert ci_checks.check_frontmatter(_write_skill_md(tmp_path, body)) == []
+
+
+def test_parse_frontmatter_duplicates_keeps_last_value_and_reports():
+    text = "---\nname: a\nname: b\ndescription: d\n---\n"
+    dups = []
+    assert ci_checks.parse_frontmatter(text, dups) == {
+        "name": "b",
+        "description": "d",
+    }
+    assert dups == ["name"]
+
+
+def test_parse_frontmatter_duplicates_ignored_when_unterminated():
+    dups = []
+    assert ci_checks.parse_frontmatter("---\nname: a\nname: b\n", dups) == {}
+    assert dups == []
+
+
+def test_real_skill_md_has_no_duplicate_frontmatter_keys():
+    dups = []
+    text = (ci_checks.SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
+    ci_checks.parse_frontmatter(text, dups)
+    assert dups == []
+
+
 def test_skill_sync_ok_and_evals_excluded(tmp_path):
     skill_dir = make_skill(tmp_path)
     skill_file = pack(skill_dir, tmp_path / "fullstack-audit.skill")
